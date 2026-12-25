@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chunkdiff"
+version = "0.1.0"
+description = "Zero-dependency RAG chunking and retrieval debugger with CLI evaluation, CI regression gates, and an interactive local web UI."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Aryan", email = "raxorateam@gmail.com" }]
+keywords = ["rag", "chunking", "retrieval", "bm25", "nlp", "llm", "search", "evaluation"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Indexing",
+]
+dependencies = []
+
+[project.optional-dependencies]
+st = ["sentence-transformers>=3.0.0"]
+dev = ["pytest>=8.0.0", "ruff>=0.6.0"]
+
+[project.scripts]
+chunkdiff = "chunkdiff.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Smartkamel/chunkdiff"
+Repository = "https://github.com/Smartkamel/chunkdiff"
+Issues = "https://github.com/Smartkamel/chunkdiff/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/chunkdiff/demo.py" = ["E501"]
+"src/chunkdiff/formatters.py" = ["E501"]
+"src/chunkdiff/server.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
