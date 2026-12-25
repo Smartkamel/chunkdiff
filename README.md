@@ -5,6 +5,8 @@
 
 Zero-dependency RAG chunking and retrieval debugger with CLI evaluation, CI regression gates, and an interactive local web UI.
 
+Project page and sample report: [monoguild.com/work/chunkdiff](https://monoguild.com/work/chunkdiff/)
+
 ## Why chunkdiff?
 
 Most RAG failures start before the LLM ever runs: a naive splitter slices a code block in half, detaches a heading from its paragraph, or buries the exact answer chunk below Top-K.
