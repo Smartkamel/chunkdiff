@@ -7,6 +7,15 @@ Zero-dependency RAG chunking and retrieval debugger with CLI evaluation, CI regr
 
 Project page and sample report: [monoguild.com/work/chunkdiff](https://monoguild.com/work/chunkdiff/)
 
+![chunkdiff studio live comparison](assets/chunkdiff-demo.gif)
+
+<details>
+<summary>High-resolution screenshot of chunkdiff studio</summary>
+
+![chunkdiff studio screenshot](assets/studio-preview.png)
+
+</details>
+
 ## Why chunkdiff?
 
 Most RAG failures start before the LLM ever runs: a naive splitter slices a code block in half, detaches a heading from its paragraph, or buries the exact answer chunk below Top-K.
