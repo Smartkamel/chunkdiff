@@ -1,6 +1,7 @@
 # chunkdiff
 
 [![CI](https://github.com/Smartkamel/chunkdiff/actions/workflows/ci.yml/badge.svg)](https://github.com/Smartkamel/chunkdiff/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/chunkdiff.svg)](https://pypi.org/project/chunkdiff/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Zero-dependency RAG chunking and retrieval debugger with CLI evaluation, CI regression gates, and an interactive local web UI.
@@ -33,19 +34,13 @@ Most RAG failures start before the LLM ever runs: a naive splitter slices a code
 Pure Python 3.10+, zero required dependencies:
 
 ```bash
-pip install git+https://github.com/Smartkamel/chunkdiff.git
-```
-
-Or download the `.whl` directly from [GitHub Releases](https://github.com/Smartkamel/chunkdiff/releases/latest) and install locally:
-
-```bash
-pip install chunkdiff-0.1.0-py3-none-any.whl
+pip install chunkdiff
 ```
 
 Optional dense embedding support with `sentence-transformers`:
 
 ```bash
-pip install "chunkdiff[st] @ git+https://github.com/Smartkamel/chunkdiff.git"
+pip install "chunkdiff[st]"
 ```
 
 ## Quick start
