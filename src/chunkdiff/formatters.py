@@ -88,7 +88,8 @@ def format_chunk_terminal(
         f"Docs: {stats.doc_count} | Chunks: {stats.chunk_count} | "
         f"Chars (min/med/p95/max): {stats.min_chars}/{stats.median_chars:.0f}/"
         f"{stats.p95_chars:.0f}/{stats.max_chars}",
-        f"Quality: broken_code_blocks={stats.broken_code_blocks} | "
+        f"Quality: broken_code_blocks={stats.broken_source_code_blocks}/{stats.total_code_blocks} "
+        f"(unbalanced_chunks={stats.broken_code_blocks}) | "
         f"mid_sentence_splits={stats.mid_sentence_splits} | "
         f"tiny_chunks={stats.tiny_chunks} | "
         f"overlap_redundancy={stats.overlap_redundancy_ratio * 100:.1f}%",
@@ -124,9 +125,38 @@ def format_eval_terminal(report: EvalReport, *, color: bool | None = None) -> st
         f"MRR@{report.k}: {report.mrr_at_k:.4f} | "
         f"NDCG@{report.k}: {report.ndcg_at_k:.4f}",
         f"Chunks: {q.chunk_count} (med {q.median_chars:.0f} chars) | "
-        f"broken_code={q.broken_code_blocks} | mid_splits={q.mid_sentence_splits}",
+        f"broken_code={q.broken_source_code_blocks}/{q.total_code_blocks} "
+        f"(unbalanced={q.broken_code_blocks}) | mid_splits={q.mid_sentence_splits}",
         "",
     ]
+    if report.by_tag:
+        lines.append(ansi.bold("Per-Tag Breakdown"))
+        tag_rows = [
+            [
+                s.tag,
+                str(s.query_count),
+                f"{s.hit_rate_at_k * 100:.1f}%",
+                f"{s.recall_at_k * 100:.1f}%",
+                f"{s.mrr_at_k:.4f}",
+                f"{s.ndcg_at_k:.4f}",
+            ]
+            for s in report.by_tag
+        ]
+        lines.extend(
+            _render_table(
+                [
+                    "Tag",
+                    "Queries",
+                    f"Hit@{report.k}",
+                    f"Recall@{report.k}",
+                    f"MRR@{report.k}",
+                    f"NDCG@{report.k}",
+                ],
+                tag_rows,
+                right_align={1, 2, 3, 4, 5},
+            )
+        )
+        lines.append("")
     rows = [
         [
             _short(item.query, 48),
@@ -196,6 +226,12 @@ def format_compare_terminal(comp: StrategyComparison, *, color: bool | None = No
         ],
         [
             "Broken code blocks",
+            f"{qa.broken_source_code_blocks}/{qa.total_code_blocks}",
+            f"{qb.broken_source_code_blocks}/{qb.total_code_blocks}",
+            f"{qb.broken_source_code_blocks - qa.broken_source_code_blocks:+d}",
+        ],
+        [
+            "Unbalanced fence chunks",
             str(qa.broken_code_blocks),
             str(qb.broken_code_blocks),
             f"{qb.broken_code_blocks - qa.broken_code_blocks:+d}",
@@ -219,6 +255,34 @@ def format_compare_terminal(comp: StrategyComparison, *, color: bool | None = No
         f"{ansi.red(f'{comp.regressed_queries} regressed')} | "
         f"{comp.unchanged_queries} unchanged"
     )
+    if comp.by_tag:
+        lines.append("")
+        lines.append(ansi.bold("Per-Tag Breakdown"))
+        tag_rows = [
+            [
+                s.tag,
+                str(s.query_count),
+                f"{s.hit_rate_a * 100:.1f}% -> {s.hit_rate_b * 100:.1f}%",
+                f"{s.recall_a * 100:.1f}% -> {s.recall_b * 100:.1f}%",
+                f"{s.mrr_a:.4f} -> {s.mrr_b:.4f}",
+                _fmt_delta(s.delta_mrr, is_pct=False),
+            ]
+            for s in comp.by_tag
+        ]
+        lines.extend(
+            _render_table(
+                [
+                    "Tag",
+                    "Queries",
+                    f"Hit@{k} A -> B",
+                    f"Recall@{k} A -> B",
+                    f"MRR@{k} A -> B",
+                    "Delta MRR",
+                ],
+                tag_rows,
+                right_align={1, 2, 3, 4, 5},
+            )
+        )
     lines.append("")
     lines.append(ansi.bold("Per-Query Rank Shift"))
 
@@ -288,6 +352,41 @@ def render_comparison_html(comp: StrategyComparison) -> str:
             """
         )
 
+    tag_panel = ""
+    if comp.by_tag:
+        tag_tr = "".join(
+            f"""
+            <tr>
+              <td class="mono">{esc(s.tag)}</td>
+              <td class="num">{s.query_count}</td>
+              <td class="num">{s.hit_rate_a * 100:.1f}% &rarr; {s.hit_rate_b * 100:.1f}%</td>
+              <td class="num">{s.recall_a * 100:.1f}% &rarr; {s.recall_b * 100:.1f}%</td>
+              <td class="num">{s.mrr_a:.4f} &rarr; {s.mrr_b:.4f} {delta_badge(s.delta_mrr, is_pct=False)}</td>
+            </tr>
+            """
+            for s in comp.by_tag
+        )
+        tag_panel = f"""
+  <section class="panel">
+    <h2>Per-Tag Breakdown</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tag</th>
+            <th class="num">Queries</th>
+            <th class="num">Hit@{k} (A &rarr; B)</th>
+            <th class="num">Recall@{k} (A &rarr; B)</th>
+            <th class="num">MRR@{k} (A &rarr; B)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tag_tr}
+        </tbody>
+      </table>
+    </div>
+  </section>"""
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -341,9 +440,9 @@ def render_comparison_html(comp: StrategyComparison) -> str:
     <div class="card"><div class="k">Recall@{k} (A &rarr; B)</div><div class="v">{ra.recall_at_k * 100:.1f}% &rarr; {rb.recall_at_k * 100:.1f}% {delta_badge(comp.delta_recall)}</div></div>
     <div class="card"><div class="k">MRR@{k} (A &rarr; B)</div><div class="v">{ra.mrr_at_k:.3f} &rarr; {rb.mrr_at_k:.3f} {delta_badge(comp.delta_mrr, is_pct=False)}</div></div>
     <div class="card"><div class="k">NDCG@{k} (A &rarr; B)</div><div class="v">{ra.ndcg_at_k:.3f} &rarr; {rb.ndcg_at_k:.3f} {delta_badge(comp.delta_ndcg, is_pct=False)}</div></div>
-    <div class="card"><div class="k">Broken Code Blocks</div><div class="v">{qa.broken_code_blocks} &rarr; {qb.broken_code_blocks}</div></div>
+    <div class="card"><div class="k">Broken Code Blocks</div><div class="v">{qa.broken_source_code_blocks}/{qa.total_code_blocks} &rarr; {qb.broken_source_code_blocks}/{qb.total_code_blocks}</div></div>
     <div class="card"><div class="k">Query Outcomes</div><div class="v"><span class="badge ok">+{comp.improved_queries}</span><span class="badge err">-{comp.regressed_queries}</span><span class="badge neu">={comp.unchanged_queries}</span></div></div>
-  </section>
+  </section>{tag_panel}
 
   <section class="panel">
     <h2>Per-Query Rank Shift</h2>

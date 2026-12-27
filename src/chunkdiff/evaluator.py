@@ -9,6 +9,22 @@ from typing import Any
 from .chunkers import Chunk, ChunkQualityStats, ChunkSpec, Document, analyze_chunks, chunk_documents
 from .retrievers import SearchHit, build_retriever
 
+UNTAGGED_SLICE = "untagged"
+
+
+def _normalize_tags(raw: Any) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    items = [raw] if isinstance(raw, str) else list(raw)
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for item in items:
+        tag = str(item).strip()
+        if tag and tag not in seen:
+            seen.add(tag)
+            cleaned.append(tag)
+    return tuple(cleaned)
+
 
 @dataclass(frozen=True)
 class EvalQuery:
@@ -17,6 +33,7 @@ class EvalQuery:
     query: str
     relevant_docs: tuple[str, ...] = ()
     relevant_substrings: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> EvalQuery:
@@ -25,7 +42,13 @@ class EvalQuery:
             raise ValueError("Evaluation query item is missing a non-empty 'query' field.")
         docs = tuple(str(x) for x in (data.get("relevant_docs") or ()))
         subs = tuple(str(x) for x in (data.get("relevant_substrings") or ()))
-        return cls(query=q, relevant_docs=docs, relevant_substrings=subs)
+        raw_tags = data.get("tags") if "tags" in data else data.get("tag")
+        return cls(
+            query=q,
+            relevant_docs=docs,
+            relevant_substrings=subs,
+            tags=_normalize_tags(raw_tags),
+        )
 
 
 @dataclass(frozen=True)
@@ -39,6 +62,19 @@ class QueryEvalResult:
     recall_at_k: float
     ndcg_at_k: float
     top_hits: list[dict[str, Any]] = field(default_factory=list)
+    tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class TagSliceReport:
+    """Aggregate IR metrics for one query tag slice."""
+
+    tag: str
+    query_count: int
+    hit_rate_at_k: float
+    recall_at_k: float
+    mrr_at_k: float
+    ndcg_at_k: float
 
 
 @dataclass
@@ -55,6 +91,7 @@ class EvalReport:
     mrr_at_k: float
     ndcg_at_k: float
     queries: list[QueryEvalResult]
+    by_tag: list[TagSliceReport] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -72,6 +109,27 @@ class QueryComparison:
     recall_a: float
     recall_b: float
     outcome: str  # "improved" | "regressed" | "unchanged"
+    tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class TagSliceComparison:
+    """Side-by-side per-tag metric deltas between strategy A and strategy B."""
+
+    tag: str
+    query_count: int
+    hit_rate_a: float
+    hit_rate_b: float
+    delta_hit_rate: float
+    recall_a: float
+    recall_b: float
+    delta_recall: float
+    mrr_a: float
+    mrr_b: float
+    delta_mrr: float
+    ndcg_a: float
+    ndcg_b: float
+    delta_ndcg: float
 
 
 @dataclass
@@ -88,6 +146,7 @@ class StrategyComparison:
     regressed_queries: int
     unchanged_queries: int
     per_query: list[QueryComparison]
+    by_tag: list[TagSliceComparison] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -168,7 +227,49 @@ def _evaluate_single_query(
         recall_at_k=recall,
         ndcg_at_k=ndcg,
         top_hits=serialized_hits,
+        tags=query.tags,
     )
+
+
+def _build_tag_slices(results: list[QueryEvalResult]) -> list[TagSliceReport]:
+    if not any(r.tags for r in results):
+        return []
+
+    buckets: dict[str, list[QueryEvalResult]] = {}
+    untagged: list[QueryEvalResult] = []
+    for res in results:
+        if res.tags:
+            for tag in res.tags:
+                buckets.setdefault(tag, []).append(res)
+        else:
+            untagged.append(res)
+
+    ordered: list[tuple[str, list[QueryEvalResult]]] = [
+        (tag, buckets[tag]) for tag in sorted(buckets)
+    ]
+    if untagged:
+        if UNTAGGED_SLICE in buckets:
+            ordered = [
+                (tag, items + untagged) if tag == UNTAGGED_SLICE else (tag, items)
+                for tag, items in ordered
+            ]
+        else:
+            ordered.append((UNTAGGED_SLICE, untagged))
+
+    slices: list[TagSliceReport] = []
+    for tag, items in ordered:
+        count = len(items)
+        slices.append(
+            TagSliceReport(
+                tag=tag,
+                query_count=count,
+                hit_rate_at_k=sum(1 for r in items if r.hit) / count,
+                recall_at_k=sum(r.recall_at_k for r in items) / count,
+                mrr_at_k=sum(r.reciprocal_rank for r in items) / count,
+                ndcg_at_k=sum(r.ndcg_at_k for r in items) / count,
+            )
+        )
+    return slices
 
 
 def evaluate_strategy(
@@ -210,6 +311,7 @@ def evaluate_strategy(
         mrr_at_k=(sum(r.reciprocal_rank for r in results) / n) if n > 0 else 0.0,
         ndcg_at_k=(sum(r.ndcg_at_k for r in results) / n) if n > 0 else 0.0,
         queries=results,
+        by_tag=_build_tag_slices(results),
     )
 
 
@@ -263,8 +365,29 @@ def compare_strategies(
                 recall_a=qa.recall_at_k,
                 recall_b=qb.recall_at_k,
                 outcome=outcome,
+                tags=qa.tags,
             )
         )
+
+    by_tag = [
+        TagSliceComparison(
+            tag=sa.tag,
+            query_count=sa.query_count,
+            hit_rate_a=sa.hit_rate_at_k,
+            hit_rate_b=sb.hit_rate_at_k,
+            delta_hit_rate=sb.hit_rate_at_k - sa.hit_rate_at_k,
+            recall_a=sa.recall_at_k,
+            recall_b=sb.recall_at_k,
+            delta_recall=sb.recall_at_k - sa.recall_at_k,
+            mrr_a=sa.mrr_at_k,
+            mrr_b=sb.mrr_at_k,
+            delta_mrr=sb.mrr_at_k - sa.mrr_at_k,
+            ndcg_a=sa.ndcg_at_k,
+            ndcg_b=sb.ndcg_at_k,
+            delta_ndcg=sb.ndcg_at_k - sa.ndcg_at_k,
+        )
+        for sa, sb in zip(rep_a.by_tag, rep_b.by_tag, strict=True)
+    ]
 
     return StrategyComparison(
         report_a=rep_a,
@@ -277,4 +400,5 @@ def compare_strategies(
         regressed_queries=regressed,
         unchanged_queries=unchanged,
         per_query=per_query,
+        by_tag=by_tag,
     )

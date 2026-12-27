@@ -10,11 +10,14 @@ from .chunkers import (
     parse_strategy_spec,
 )
 from .evaluator import (
+    UNTAGGED_SLICE,
     EvalQuery,
     EvalReport,
     QueryComparison,
     QueryEvalResult,
     StrategyComparison,
+    TagSliceComparison,
+    TagSliceReport,
     compare_strategies,
     evaluate_strategy,
 )
@@ -29,7 +32,7 @@ from .retrievers import (
     build_retriever,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "__version__",
@@ -48,6 +51,9 @@ __all__ = [
     "SentenceTransformerRetriever",
     "StrategyComparison",
     "TFIDFRetriever",
+    "TagSliceComparison",
+    "TagSliceReport",
+    "UNTAGGED_SLICE",
     "analyze_chunks",
     "build_retriever",
     "chunk_documents",

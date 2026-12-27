@@ -78,6 +78,8 @@ class ChunkQualityStats:
     broken_code_blocks: int
     tiny_chunks: int
     overlap_redundancy_ratio: float
+    total_code_blocks: int = 0
+    broken_source_code_blocks: int = 0
 
 
 def parse_strategy_spec(spec_str: str) -> ChunkSpec:
@@ -377,6 +379,26 @@ def chunk_documents(docs: list[Document], spec: ChunkSpec) -> list[Chunk]:
     return all_chunks
 
 
+def _extract_code_block_spans(doc_text: str) -> list[tuple[int, int]]:
+    """Return exact [start, end) character spans for fenced code blocks in a document."""
+    spans: list[tuple[int, int]] = []
+    offset = 0
+    in_fence = False
+    fence_start = 0
+    for line in doc_text.splitlines(keepends=True):
+        if line.strip().startswith("```"):
+            if not in_fence:
+                in_fence = True
+                fence_start = offset
+            else:
+                in_fence = False
+                spans.append((fence_start, offset + len(line)))
+        offset += len(line)
+    if in_fence:
+        spans.append((fence_start, len(doc_text)))
+    return spans
+
+
 def _is_mid_sentence_boundary(doc_text: str, start: int, end: int) -> bool:
     """Detect whether a chunk cuts awkwardly inside a word or mid-sentence."""
     if start > 0 and start < len(doc_text):
@@ -400,6 +422,9 @@ def analyze_chunks(
     spec: ChunkSpec,
 ) -> ChunkQualityStats:
     """Compute length distribution and structural split-quality metrics."""
+    doc_code_spans = {d.doc_id: _extract_code_block_spans(d.text) for d in docs}
+    total_code_blocks = sum(len(spans) for spans in doc_code_spans.values())
+
     if not chunks:
         return ChunkQualityStats(
             chunk_count=0,
@@ -413,9 +438,26 @@ def analyze_chunks(
             broken_code_blocks=0,
             tiny_chunks=0,
             overlap_redundancy_ratio=0.0,
+            total_code_blocks=total_code_blocks,
+            broken_source_code_blocks=total_code_blocks,
         )
 
     doc_map = {d.doc_id: d.text for d in docs}
+    chunks_by_doc: dict[str, list[Chunk]] = {}
+    for c in chunks:
+        chunks_by_doc.setdefault(c.doc_id, []).append(c)
+
+    broken_source_blocks = 0
+    for doc_id, spans in doc_code_spans.items():
+        doc_chunks = chunks_by_doc.get(doc_id, [])
+        for b_start, b_end in spans:
+            trimmed = _trim_span(doc_map[doc_id], b_start, b_end)
+            if trimmed is None:
+                continue
+            ts, te = trimmed
+            if not any(c.start <= ts and c.end >= te for c in doc_chunks):
+                broken_source_blocks += 1
+
     lengths = sorted(len(c.text) for c in chunks)
     p95_idx = min(len(lengths) - 1, int(0.95 * (len(lengths) - 1)))
     tiny_limit = max(20, int(spec.chunk_size * 0.2))
@@ -457,4 +499,6 @@ def analyze_chunks(
         broken_code_blocks=broken_code,
         tiny_chunks=tiny,
         overlap_redundancy_ratio=(overlap_chars / total_chars) if total_chars > 0 else 0.0,
+        total_code_blocks=total_code_blocks,
+        broken_source_code_blocks=broken_source_blocks,
     )

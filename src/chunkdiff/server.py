@@ -131,11 +131,11 @@ _INDEX_HTML = """<!DOCTYPE html>
   }
   function renderSide(statsEl, hitsEl, side) {
     const st = side.stats;
-    const codeCls = st.broken_code_blocks > 0 ? 'err' : 'ok';
+    const codeCls = (st.broken_source_code_blocks > 0 || st.broken_code_blocks > 0) ? 'err' : 'ok';
     statsEl.innerHTML = `
       <span>Chunks: <b>${st.chunk_count}</b></span>
       <span>Med chars: <b>${Math.round(st.median_chars)}</b></span>
-      <span class="badge ${codeCls}">broken code: ${st.broken_code_blocks}</span>
+      <span class="badge ${codeCls}">broken code: ${st.broken_source_code_blocks}/${st.total_code_blocks} (${st.broken_code_blocks} chunks)</span>
       <span class="badge neu">mid splits: ${st.mid_sentence_splits}</span>
     `;
     if (!side.hits.length) {
@@ -200,6 +200,8 @@ def _run_side(
             "chunk_count": stats.chunk_count,
             "median_chars": stats.median_chars,
             "broken_code_blocks": stats.broken_code_blocks,
+            "total_code_blocks": stats.total_code_blocks,
+            "broken_source_code_blocks": stats.broken_source_code_blocks,
             "mid_sentence_splits": stats.mid_sentence_splits,
             "tiny_chunks": stats.tiny_chunks,
         },

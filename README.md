@@ -58,17 +58,24 @@ chunkdiff compare  fixed:200:0  vs  markdown:420:60
 Retriever: hybrid | Top-K: 3 | Queries: 8 | Docs: 6
 
 Summary Metrics
-Metric               A (baseline)  B (candidate)    Delta
--------------------  ------------  -------------  -------
-Hit@3                       87.5%         100.0%   +12.5%
-Recall@3                    81.2%         100.0%   +18.8%
-MRR@3                      0.6458         0.8750  +0.2292
-NDCG@3                     0.6938         0.9077  +0.2139
-Chunks                         29             22       -7
-Broken code blocks              8              0       -8
-Mid-sentence splits            25              0      -25
+Metric                   A (baseline)  B (candidate)    Delta
+-----------------------  ------------  -------------  -------
+Hit@3                           87.5%         100.0%   +12.5%
+Recall@3                        81.2%         100.0%   +18.8%
+MRR@3                          0.6458         0.8750  +0.2292
+NDCG@3                         0.6938         0.9077  +0.2139
+Chunks                             29             22       -7
+Broken code blocks                4/5            0/5       -4
+Unbalanced fence chunks             8              0       -8
+Mid-sentence splits                25              0      -25
 
 Queries: 4 improved | 0 regressed | 4 unchanged
+
+Per-Tag Breakdown
+Tag    Queries      Hit@3 A -> B   Recall@3 A -> B      MRR@3 A -> B  Delta MRR
+-----  -------  ----------------  ----------------  ----------------  ---------
+code         5   80.0% -> 100.0%   70.0% -> 100.0%  0.5333 -> 0.8000    +0.2667
+prose        3  100.0% -> 100.0%  100.0% -> 100.0%  0.8333 -> 1.0000    +0.1667
 
 Per-Query Rank Shift
 Query                                           Rank A  Rank B  Recall A -> B  Outcome
@@ -109,10 +116,13 @@ chunkdiff compare ./docs --queries ./eval.json --a fixed:250:0 --b markdown:450:
   {
     "query": "how to enable SQLite WAL mode",
     "relevant_docs": ["sqlite-wal-concurrency.md"],
-    "relevant_substrings": ["PRAGMA journal_mode = WAL"]
+    "relevant_substrings": ["PRAGMA journal_mode = WAL"],
+    "tags": ["code", "sqlite"]
   }
 ]
 ```
+
+Optional `tags` (or singular `tag`) enable per slice Hit@K, Recall@K, MRR@K, and NDCG@K reporting. When any query in an eval set has tags, queries without tags are grouped under an explicit `untagged` slice rather than dropped.
 
 ## Python API
 

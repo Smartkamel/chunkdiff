@@ -90,8 +90,52 @@ def test_loaders_for_dir_json_and_jsonl(tmp_path: Path) -> None:
 
     q_path = tmp_path / "queries.jsonl"
     q_path.write_text(
-        '{"query": "one", "relevant_docs": ["x"], "relevant_substrings": ["two"]}\n',
+        '{"query": "one", "relevant_docs": ["x"], "relevant_substrings": ["two"], '
+        '"tags": [" code ", "code", ""]}\n'
+        '{"query": "two", "relevant_docs": ["x"], "tag": "prose"}\n',
         encoding="utf-8",
     )
     qs = load_queries(q_path)
-    assert len(qs) == 1 and qs[0].relevant_docs == ("x",)
+    assert len(qs) == 2
+    assert qs[0].relevant_docs == ("x",)
+    assert qs[0].tags == ("code",)
+    assert qs[1].tags == ("prose",)
+
+
+def test_per_tag_slices_and_untagged_bucket() -> None:
+    docs = [
+        Document("d1", "alpha beta gamma delta"),
+        Document("d2", "epsilon zeta eta theta"),
+    ]
+    # All untagged -> by_tag stays empty.
+    untagged_only = [
+        EvalQuery("alpha beta", relevant_docs=("d1",)),
+        EvalQuery("epsilon zeta", relevant_docs=("d2",)),
+    ]
+    rep_plain = evaluate_strategy(
+        docs, untagged_only, ChunkSpec("fixed", 200, 0), retriever_name="bm25", k=2
+    )
+    assert rep_plain.by_tag == []
+
+    # Mixed tagged + untagged -> untagged forms its own trailing slice instead of dropping.
+    mixed = [
+        EvalQuery("alpha beta", relevant_docs=("d1",), tags=("code", "alpha")),
+        EvalQuery("epsilon zeta", relevant_docs=("d2",), tags=("prose",)),
+        EvalQuery("nonexistent_zzz", relevant_docs=("d2",)),
+    ]
+    comp = compare_strategies(
+        docs,
+        mixed,
+        ChunkSpec("fixed", 200, 0),
+        ChunkSpec("markdown", 200, 0),
+        retriever_name="bm25",
+        k=2,
+    )
+    tags = [s.tag for s in comp.report_a.by_tag]
+    assert tags == ["alpha", "code", "prose", "untagged"]
+    by_name = {s.tag: s for s in comp.report_a.by_tag}
+    assert by_name["code"].query_count == 1
+    assert math.isclose(by_name["code"].hit_rate_at_k, 1.0)
+    assert by_name["untagged"].query_count == 1
+    assert math.isclose(by_name["untagged"].hit_rate_at_k, 0.0)
+    assert [s.tag for s in comp.by_tag] == tags

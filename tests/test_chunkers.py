@@ -41,6 +41,25 @@ def test_markdown_preserves_code_blocks_better_than_fixed() -> None:
 
     assert fixed_stats.broken_code_blocks > 0
     assert md_stats.broken_code_blocks == 0
+    assert fixed_stats.total_code_blocks == 5
+    assert md_stats.total_code_blocks == 5
+    assert 0 < fixed_stats.broken_source_code_blocks <= fixed_stats.total_code_blocks
+    assert md_stats.broken_source_code_blocks == 0
+
+
+def test_broken_source_code_blocks_bounded_by_total_code_blocks() -> None:
+    docs, _ = get_demo_data()
+    spec = ChunkSpec("fixed", 420, 60)
+    stats = analyze_chunks(docs, chunk_documents(docs, spec), spec)
+    assert stats.total_code_blocks == 5
+    # Unbalanced chunks can exceed source blocks (6 > 5), while broken source blocks cannot.
+    assert stats.broken_code_blocks > stats.total_code_blocks
+    assert 0 < stats.broken_source_code_blocks <= stats.total_code_blocks
+
+    plain_docs = [Document("plain", "No fenced code blocks here at all.")]
+    plain_stats = analyze_chunks(plain_docs, chunk_documents(plain_docs, spec), spec)
+    assert plain_stats.total_code_blocks == 0
+    assert plain_stats.broken_source_code_blocks == 0
 
 
 def test_empty_and_whitespace_documents_produce_no_chunks() -> None:

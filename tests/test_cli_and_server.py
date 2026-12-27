@@ -46,9 +46,13 @@ def test_cli_demo_terminal_json_and_valid_html(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert "chunkdiff compare" in out
     assert "Summary Metrics" in out
+    assert "Per-Tag Breakdown" in out
+    assert "4/5" in out
+    assert "0/5" in out
 
     html_text = html_file.read_text(encoding="utf-8")
     assert "{{" not in html_text and "}}" not in html_text
+    assert "Per-Tag Breakdown" in html_text
     checker = _TagChecker()
     checker.feed(html_text)
     assert not checker.errors
@@ -58,6 +62,9 @@ def test_cli_demo_terminal_json_and_valid_html(tmp_path: Path, capsys) -> None:
     parsed = _strict_json(capsys.readouterr().out)
     assert parsed["report_a"]["query_count"] == 8
     assert parsed["report_b"]["quality"]["broken_code_blocks"] == 0
+    assert parsed["report_b"]["quality"]["total_code_blocks"] == 5
+    assert parsed["report_b"]["quality"]["broken_source_code_blocks"] == 0
+    assert [s["tag"] for s in parsed["by_tag"]] == ["code", "prose"]
 
 
 def test_cli_chunk_eval_compare_and_ci_gates(tmp_path: Path, capsys) -> None:
@@ -162,6 +169,8 @@ def test_local_http_studio_endpoints() -> None:
             assert len(result["a"]["hits"]) > 0
             assert len(result["b"]["hits"]) > 0
             assert result["b"]["stats"]["broken_code_blocks"] == 0
+            assert result["b"]["stats"]["total_code_blocks"] == 5
+            assert result["b"]["stats"]["broken_source_code_blocks"] == 0
 
         # Invalid overlap >= chunk_size returns HTTP 400
         bad_data = json.dumps(

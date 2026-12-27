@@ -156,41 +156,49 @@ DEMO_QUERIES: list[EvalQuery] = [
         query="how to clip gradients with GradScaler in float16 autocast",
         relevant_docs=("pytorch-mixed-precision.md",),
         relevant_substrings=("scaler.unscale_(optimizer)", "clip_grad_norm_"),
+        tags=("code",),
     ),
     EvalQuery(
         query="why does dividing by 1e-9 in float16 pooling cause NaN gradients",
         relevant_docs=("pytorch-mixed-precision.md",),
         relevant_substrings=("1 / 1e-9", "NaN"),
+        tags=("prose",),
     ),
     EvalQuery(
         query="what scaling formula does use_rslora use in PEFT LoraConfig",
         relevant_docs=("lora-peft-guide.md",),
         relevant_substrings=("lora_alpha / sqrt(r)", "use_rslora=True"),
+        tags=("code",),
     ),
     EvalQuery(
         query="SQLite pragmas to enable WAL mode and avoid SQLITE_BUSY",
         relevant_docs=("sqlite-wal-concurrency.md",),
         relevant_substrings=("PRAGMA journal_mode = WAL", "busy_timeout = 5000"),
+        tags=("code",),
     ),
     EvalQuery(
         query="multi-stage Dockerfile copy venv to slim runtime image",
         relevant_docs=("docker-multistage-python.md",),
         relevant_substrings=("COPY --from=builder /opt/venv /opt/venv", "USER 10001"),
+        tags=("code",),
     ),
     EvalQuery(
         query="use asyncio.timeout with TaskGroup in Python 3.11",
         relevant_docs=("python-asyncio-timeouts.md",),
         relevant_substrings=("asyncio.timeout(5.0)", "asyncio.TaskGroup"),
+        tags=("code",),
     ),
     EvalQuery(
         query="Cache-Control header for mutable JSON API with ETag and 304",
         relevant_docs=("http-caching-headers.md",),
         relevant_substrings=("If-None-Match", "304 Not Modified"),
+        tags=("prose",),
     ),
     EvalQuery(
         query="how to truncate growing sqlite wal file",
         relevant_docs=("sqlite-wal-concurrency.md",),
         relevant_substrings=("wal_checkpoint(TRUNCATE)",),
+        tags=("prose",),
     ),
 ]
 
