@@ -135,10 +135,10 @@ def format_eval_terminal(report: EvalReport, *, color: bool | None = None) -> st
             [
                 s.tag,
                 str(s.query_count),
-                f"{s.hit_rate_at_k * 100:.1f}%",
-                f"{s.recall_at_k * 100:.1f}%",
-                f"{s.mrr_at_k:.4f}",
-                f"{s.ndcg_at_k:.4f}",
+                f"{s.hit_rate_at_k * 100:.1f}%" if s.query_count > 0 else "-",
+                f"{s.recall_at_k * 100:.1f}%" if s.query_count > 0 else "-",
+                f"{s.mrr_at_k:.4f}" if s.query_count > 0 else "-",
+                f"{s.ndcg_at_k:.4f}" if s.query_count > 0 else "-",
             ]
             for s in report.by_tag
         ]
@@ -262,10 +262,12 @@ def format_compare_terminal(comp: StrategyComparison, *, color: bool | None = No
             [
                 s.tag,
                 str(s.query_count),
-                f"{s.hit_rate_a * 100:.1f}% -> {s.hit_rate_b * 100:.1f}%",
-                f"{s.recall_a * 100:.1f}% -> {s.recall_b * 100:.1f}%",
-                f"{s.mrr_a:.4f} -> {s.mrr_b:.4f}",
-                _fmt_delta(s.delta_mrr, is_pct=False),
+                f"{s.hit_rate_a * 100:.1f}% -> {s.hit_rate_b * 100:.1f}%"
+                if s.query_count > 0
+                else "-",
+                f"{s.recall_a * 100:.1f}% -> {s.recall_b * 100:.1f}%" if s.query_count > 0 else "-",
+                f"{s.mrr_a:.4f} -> {s.mrr_b:.4f}" if s.query_count > 0 else "-",
+                _fmt_delta(s.delta_mrr, is_pct=False) if s.query_count > 0 else "-",
             ]
             for s in comp.by_tag
         ]
@@ -354,18 +356,30 @@ def render_comparison_html(comp: StrategyComparison) -> str:
 
     tag_panel = ""
     if comp.by_tag:
-        tag_tr = "".join(
-            f"""
+        tag_tr_rows: list[str] = []
+        for s in comp.by_tag:
+            if s.query_count > 0:
+                hit_cell = f"{s.hit_rate_a * 100:.1f}% &rarr; {s.hit_rate_b * 100:.1f}%"
+                rec_cell = f"{s.recall_a * 100:.1f}% &rarr; {s.recall_b * 100:.1f}%"
+                mrr_cell = (
+                    f"{s.mrr_a:.4f} &rarr; {s.mrr_b:.4f} {delta_badge(s.delta_mrr, is_pct=False)}"
+                )
+            else:
+                hit_cell = "-"
+                rec_cell = "-"
+                mrr_cell = "-"
+            tag_tr_rows.append(
+                f"""
             <tr>
               <td class="mono">{esc(s.tag)}</td>
               <td class="num">{s.query_count}</td>
-              <td class="num">{s.hit_rate_a * 100:.1f}% &rarr; {s.hit_rate_b * 100:.1f}%</td>
-              <td class="num">{s.recall_a * 100:.1f}% &rarr; {s.recall_b * 100:.1f}%</td>
-              <td class="num">{s.mrr_a:.4f} &rarr; {s.mrr_b:.4f} {delta_badge(s.delta_mrr, is_pct=False)}</td>
+              <td class="num">{hit_cell}</td>
+              <td class="num">{rec_cell}</td>
+              <td class="num">{mrr_cell}</td>
             </tr>
             """
-            for s in comp.by_tag
-        )
+            )
+        tag_tr = "".join(tag_tr_rows)
         tag_panel = f"""
   <section class="panel">
     <h2>Per-Tag Breakdown</h2>

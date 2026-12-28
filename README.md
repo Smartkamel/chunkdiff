@@ -122,7 +122,7 @@ chunkdiff compare ./docs --queries ./eval.json --a fixed:250:0 --b markdown:450:
 ]
 ```
 
-Optional `tags` (or singular `tag`) enable per slice Hit@K, Recall@K, MRR@K, and NDCG@K reporting. When any query in an eval set has tags, queries without tags are grouped under an explicit `untagged` slice rather than dropped.
+Optional `tags` (or singular `tag`) enable per slice Hit@K, Recall@K, MRR@K, and NDCG@K reporting. When any query in an eval set has tags, an explicit `untagged` row is always printed at the bottom (even when its count is `0`) so zero untagged queries cannot be confused with skipped checks.
 
 ## Python API
 

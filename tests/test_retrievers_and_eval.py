@@ -117,6 +117,17 @@ def test_per_tag_slices_and_untagged_bucket() -> None:
     )
     assert rep_plain.by_tag == []
 
+    # All tagged -> untagged still appears with query_count=0 so zero untagged is explicit.
+    all_tagged = [
+        EvalQuery("alpha beta", relevant_docs=("d1",), tags=("code",)),
+        EvalQuery("epsilon zeta", relevant_docs=("d2",), tags=("prose",)),
+    ]
+    rep_tagged = evaluate_strategy(
+        docs, all_tagged, ChunkSpec("fixed", 200, 0), retriever_name="bm25", k=2
+    )
+    assert [s.tag for s in rep_tagged.by_tag] == ["code", "prose", "untagged"]
+    assert rep_tagged.by_tag[-1].query_count == 0
+
     # Mixed tagged + untagged -> untagged forms its own trailing slice instead of dropping.
     mixed = [
         EvalQuery("alpha beta", relevant_docs=("d1",), tags=("code", "alpha")),

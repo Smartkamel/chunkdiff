@@ -247,14 +247,14 @@ def _build_tag_slices(results: list[QueryEvalResult]) -> list[TagSliceReport]:
     ordered: list[tuple[str, list[QueryEvalResult]]] = [
         (tag, buckets[tag]) for tag in sorted(buckets)
     ]
-    if untagged:
-        if UNTAGGED_SLICE in buckets:
+    if UNTAGGED_SLICE in buckets:
+        if untagged:
             ordered = [
                 (tag, items + untagged) if tag == UNTAGGED_SLICE else (tag, items)
                 for tag, items in ordered
             ]
-        else:
-            ordered.append((UNTAGGED_SLICE, untagged))
+    else:
+        ordered.append((UNTAGGED_SLICE, untagged))
 
     slices: list[TagSliceReport] = []
     for tag, items in ordered:
@@ -263,10 +263,10 @@ def _build_tag_slices(results: list[QueryEvalResult]) -> list[TagSliceReport]:
             TagSliceReport(
                 tag=tag,
                 query_count=count,
-                hit_rate_at_k=sum(1 for r in items if r.hit) / count,
-                recall_at_k=sum(r.recall_at_k for r in items) / count,
-                mrr_at_k=sum(r.reciprocal_rank for r in items) / count,
-                ndcg_at_k=sum(r.ndcg_at_k for r in items) / count,
+                hit_rate_at_k=(sum(1 for r in items if r.hit) / count) if count > 0 else 0.0,
+                recall_at_k=(sum(r.recall_at_k for r in items) / count) if count > 0 else 0.0,
+                mrr_at_k=(sum(r.reciprocal_rank for r in items) / count) if count > 0 else 0.0,
+                ndcg_at_k=(sum(r.ndcg_at_k for r in items) / count) if count > 0 else 0.0,
             )
         )
     return slices
