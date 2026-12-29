@@ -1,0 +1,143 @@
+name: "ChunkDiff RAG Chunking Regression Gate"
+author: "Smartkamel"
+description: "Evaluate and compare RAG chunking strategies in CI with Recall, MRR, and NDCG regression gates using zero dependencies."
+branding:
+  icon: "git-pull-request"
+  color: "green"
+
+inputs:
+  mode:
+    description: "Execution mode: eval, compare, or demo."
+    required: false
+    default: "eval"
+  docs:
+    description: "Path to documents directory, file, or JSONL corpus."
+    required: false
+    default: ""
+  queries:
+    description: "Path to labeled evaluation queries JSON or JSONL file."
+    required: false
+    default: ""
+  spec:
+    description: "Chunking spec for eval mode (for example recursive:400:60)."
+    required: false
+    default: "recursive:400:60"
+  a:
+    description: "Baseline chunking spec for compare or demo mode."
+    required: false
+    default: "fixed:200:0"
+  b:
+    description: "Candidate chunking spec for compare or demo mode."
+    required: false
+    default: "markdown:420:60"
+  retriever:
+    description: "Retriever backend: bm25, tfidf, or hybrid."
+    required: false
+    default: "hybrid"
+  k:
+    description: "Top K cutoff for IR metrics."
+    required: false
+    default: "5"
+  fail-under-mrr:
+    description: "Optional minimum MRR threshold for eval mode."
+    required: false
+    default: ""
+  fail-under-recall:
+    description: "Optional minimum Recall threshold for eval mode."
+    required: false
+    default: ""
+  fail-on-regression:
+    description: "Fail compare mode if candidate MRR or Recall regresses below baseline."
+    required: false
+    default: "true"
+  html-out:
+    description: "Optional path to write a standalone HTML comparison report."
+    required: false
+    default: ""
+  json:
+    description: "Emit JSON output instead of terminal tables."
+    required: false
+    default: "false"
+  python-version:
+    description: "Python version used to run chunkdiff."
+    required: false
+    default: "3.11"
+
+outputs:
+  report-path:
+    description: "Path to the generated HTML report when html-out is provided."
+    value: ${{ steps.run-chunkdiff.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install chunkdiff
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python -m pip install --upgrade pip
+        pip install "${ACTION_PATH}"
+
+    - name: Run chunkdiff
+      id: run-chunkdiff
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_DOCS: ${{ inputs.docs }}
+        INPUT_QUERIES: ${{ inputs.queries }}
+        INPUT_SPEC: ${{ inputs.spec }}
+        INPUT_A: ${{ inputs.a }}
+        INPUT_B: ${{ inputs.b }}
+        INPUT_RETRIEVER: ${{ inputs.retriever }}
+        INPUT_K: ${{ inputs.k }}
+        INPUT_FAIL_UNDER_MRR: ${{ inputs.fail-under-mrr }}
+        INPUT_FAIL_UNDER_RECALL: ${{ inputs.fail-under-recall }}
+        INPUT_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        INPUT_HTML_OUT: ${{ inputs.html-out }}
+        INPUT_JSON: ${{ inputs.json }}
+      run: |
+        if [ "$INPUT_MODE" = "demo" ]; then
+          ARGS=("demo" "--a" "$INPUT_A" "--b" "$INPUT_B" "--retriever" "$INPUT_RETRIEVER" "--k" "$INPUT_K" "--no-color")
+          if [ -n "$INPUT_HTML_OUT" ]; then
+            ARGS+=("--html" "$INPUT_HTML_OUT")
+            echo "report-path=$INPUT_HTML_OUT" >> "$GITHUB_OUTPUT"
+          fi
+        elif [ "$INPUT_MODE" = "compare" ]; then
+          if [ -z "$INPUT_DOCS" ] || [ -z "$INPUT_QUERIES" ]; then
+            echo "error: docs and queries inputs are required for compare mode" >&2
+            exit 2
+          fi
+          ARGS=("compare" "$INPUT_DOCS" "--queries" "$INPUT_QUERIES" "--a" "$INPUT_A" "--b" "$INPUT_B" "--retriever" "$INPUT_RETRIEVER" "--k" "$INPUT_K" "--no-color")
+          if [ -n "$INPUT_HTML_OUT" ]; then
+            ARGS+=("--html" "$INPUT_HTML_OUT")
+            echo "report-path=$INPUT_HTML_OUT" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$INPUT_FAIL_ON_REGRESSION" = "true" ]; then
+            ARGS+=("--fail-on-regression")
+          fi
+        elif [ "$INPUT_MODE" = "eval" ]; then
+          if [ -z "$INPUT_DOCS" ] || [ -z "$INPUT_QUERIES" ]; then
+            echo "error: docs and queries inputs are required for eval mode" >&2
+            exit 2
+          fi
+          ARGS=("eval" "$INPUT_DOCS" "--queries" "$INPUT_QUERIES" "--spec" "$INPUT_SPEC" "--retriever" "$INPUT_RETRIEVER" "--k" "$INPUT_K" "--no-color")
+          if [ -n "$INPUT_FAIL_UNDER_MRR" ]; then
+            ARGS+=("--fail-under-mrr" "$INPUT_FAIL_UNDER_MRR")
+          fi
+          if [ -n "$INPUT_FAIL_UNDER_RECALL" ]; then
+            ARGS+=("--fail-under-recall" "$INPUT_FAIL_UNDER_RECALL")
+          fi
+        else
+          echo "error: unsupported mode '$INPUT_MODE' (expected eval, compare, or demo)" >&2
+          exit 2
+        fi
+        if [ "$INPUT_JSON" = "true" ]; then
+          ARGS+=("--json")
+        fi
+        chunkdiff "${ARGS[@]}"

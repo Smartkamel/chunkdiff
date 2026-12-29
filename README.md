@@ -124,6 +124,26 @@ chunkdiff compare ./docs --queries ./eval.json --a fixed:250:0 --b markdown:450:
 
 Optional `tags` (or singular `tag`) enable per slice Hit@K, Recall@K, MRR@K, and NDCG@K reporting. When any query in an eval set has tags, an explicit `untagged` row is always printed at the bottom (even when its count is `0`) so zero untagged queries cannot be confused with skipped checks.
 
+## GitHub Action
+
+Gate pull requests against retrieval quality drops in GitHub Actions with zero external API keys:
+
+```yaml
+- uses: Smartkamel/chunkdiff@v0.2.1
+  with:
+    mode: compare
+    docs: ./docs
+    queries: ./eval.json
+    a: fixed:250:0
+    b: markdown:450:60
+    retriever: hybrid
+    k: "5"
+    fail-on-regression: "true"
+    html-out: ./chunkdiff-report.html
+```
+
+You can also use `mode: eval` with `fail-under-mrr` or `fail-under-recall`, or `mode: demo` to test on the built in corpus.
+
 ## Python API
 
 ```python

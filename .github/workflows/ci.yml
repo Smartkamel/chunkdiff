@@ -32,3 +32,17 @@ jobs:
 
       - name: Run tests
         run: pytest -v
+
+  action-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run composite GitHub Action in demo mode
+        id: gate
+        uses: ./
+        with:
+          mode: demo
+          k: "3"
+          html-out: tmp-chunkdiff-report.html
+      - name: Verify action report output
+        run: test -s "${{ steps.gate.outputs.report-path }}"

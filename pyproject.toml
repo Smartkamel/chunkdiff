@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chunkdiff"
-version = "0.2.0"
+version = "0.2.1"
 description = "Zero-dependency RAG chunking and retrieval debugger with CLI evaluation, CI regression gates, and an interactive local web UI."
 readme = "README.md"
 license = "MIT"
